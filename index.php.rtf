@@ -1,0 +1,701 @@
+{\rtf1\ansi\ansicpg1252\deff0\nouicompat\deflang1046{\fonttbl{\f0\fnil\fcharset0 Calibri;}{\f1\fnil Calibri;}}
+{\*\generator Riched20 10.0.19041}\viewkind4\uc1 
+\pard\sa200\sl276\slmult1\f0\fs22\lang22 <?php\par
+\par
+require_once __DIR__ . '/config.php';\par
+\par
+require_login();\par
+\par
+$db = db();\par
+\par
+log_visitor();\par
+\par
+$total = $db->querySingle(\par
+    'SELECT COUNT(*) FROM clients'\par
+);\par
+\par
+$active = 0;\par
+$expired = 0;\par
+\par
+$result = $db->query(\par
+    'SELECT expires_at FROM clients'\par
+);\par
+\par
+while ($row = $result->fetchArray(SQLITE3_ASSOC)) \{\par
+\par
+    if (days_remaining($row['expires_at']) > 0) \{\par
+        $active++;\par
+    \} else \{\par
+        $expired++;\par
+    \}\par
+\}\par
+\par
+$clients = $db->query("\par
+    SELECT *\par
+    FROM clients\par
+    ORDER BY id DESC\par
+");\par
+\par
+$csrf = csrf_token();\par
+\par
+?>\par
+<!DOCTYPE html>\par
+<html lang="pt-BR">\par
+\par
+<head>\par
+\par
+<meta charset="UTF-8">\par
+\par
+<meta name="viewport"\par
+content="width=device-width,initial-scale=1">\par
+\par
+<title><?= e(APP_NAME) ?> - Dashboard</title>\par
+\par
+<link rel="stylesheet"\par
+href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">\par
+\par
+<link rel="stylesheet"\par
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">\par
+\par
+<link rel="stylesheet"\par
+href="assets/style.css">\par
+\par
+</head>\par
+\par
+<body>\par
+\par
+<nav class="navbar navbar-dark navbar-expand-lg topbar">\par
+\par
+    <a class="navbar-brand font-weight-bold">\par
+        <i class="fas fa-tv"></i>\par
+        Uni<span>Pamka</span>\par
+    </a>\par
+\par
+    <div class="ml-auto">\par
+\par
+        <a href="logout.php"\par
+           class="btn btn-outline-light btn-sm">\par
+            <i class="fas fa-sign-out-alt"></i>\par
+            Sair\par
+        </a>\par
+\par
+    </div>\par
+\par
+</nav>\par
+\par
+<div class="container-fluid py-4">\par
+\par
+<div class="row">\par
+\par
+<div class="col-md-4 mb-4">\par
+\par
+<div class="stat-card purple">\par
+\par
+<i class="fas fa-users"></i>\par
+\par
+<div>\par
+<small>Total de clientes</small>\par
+<h2><?= $total ?></h2>\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+<div class="col-md-4 mb-4">\par
+\par
+<div class="stat-card green">\par
+\par
+<i class="fas fa-check-circle"></i>\par
+\par
+<div>\par
+<small>Acessos ativos</small>\par
+<h2><?= $active ?></h2>\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+<div class="col-md-4 mb-4">\par
+\par
+<div class="stat-card red">\par
+\par
+<i class="fas fa-clock"></i>\par
+\par
+<div>\par
+<small>Expirados</small>\par
+<h2><?= $expired ?></h2>\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="panel-card">\par
+\par
+<div class="panel-header">\par
+\par
+<div>\par
+<h4>Gest\'e3o de acessos</h4>\par
+<small>Clientes cadastrados por MAC Address</small>\par
+</div>\par
+\par
+<button\par
+class="btn btn-primary"\par
+data-toggle="modal"\par
+data-target="#clientModal">\par
+\par
+<i class="fas fa-plus"></i>\par
+Novo cliente\par
+\par
+</button>\par
+\par
+</div>\par
+\par
+\par
+<div class="mb-3">\par
+\par
+<input\par
+id="search"\par
+type="search"\par
+class="form-control"\par
+placeholder="Buscar por nome, MAC ou usu\'e1rio...">\par
+\par
+</div>\par
+\par
+\par
+<div class="table-responsive">\par
+\par
+<table class="table table-dark table-hover">\par
+\par
+<thead>\par
+\par
+<tr>\par
+<th>Cliente</th>\par
+<th>MAC Address</th>\par
+<th>Usu\'e1rio</th>\par
+<th>Validade</th>\par
+<th>Dias restantes</th>\par
+<th>A\'e7\'f5es</th>\par
+</tr>\par
+\par
+</thead>\par
+\par
+<tbody id="clientTable">\par
+\par
+<?php while ($client = $clients->fetchArray(SQLITE3_ASSOC)): ?>\par
+\par
+<?php\par
+$days = days_remaining(\par
+    $client['expires_at']\par
+);\par
+\par
+$statusClass = $days > 0\par
+    ? 'badge-success'\par
+    : 'badge-danger';\par
+?>\par
+\par
+<tr>\par
+\par
+<td>\par
+<strong>\par
+<?= e($client['name']) ?>\par
+</strong>\par
+</td>\par
+\par
+<td>\par
+<code>\par
+<?= e($client['mac']) ?>\par
+</code>\par
+</td>\par
+\par
+<td>\par
+<?= e($client['username']) ?>\par
+</td>\par
+\par
+<td>\par
+<?= e($client['expires_at']) ?>\par
+</td>\par
+\par
+<td>\par
+<span class="badge <?= $statusClass ?>">\par
+<?= $days ?> dias\par
+</span>\par
+</td>\par
+\par
+<td>\par
+\par
+<button\par
+class="btn btn-sm btn-outline-info edit-client"\par
+data-id="<?= (int)$client['id'] ?>"\par
+data-name="<?= e($client['name']) ?>"\par
+data-mac="<?= e($client['mac']) ?>"\par
+data-username="<?= e($client['username']) ?>"\par
+data-password="<?= e($client['password']) ?>"\par
+data-playlist="<?= e($client['playlist_url']) ?>"\par
+data-expires="<?= e($client['expires_at']) ?>">\par
+\par
+<i class="fas fa-edit"></i>\par
+\par
+</button>\par
+\par
+\par
+<button\par
+class="btn btn-sm btn-outline-danger delete-client"\par
+data-id="<?= (int)$client['id'] ?>">\par
+\par
+<i class="fas fa-trash"></i>\par
+\par
+</button>\par
+\par
+</td>\par
+\par
+</tr>\par
+\par
+<?php endwhile; ?>\par
+\par
+</tbody>\par
+\par
+</table>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="row mt-4">\par
+\par
+<div class="col-lg-6 mb-4">\par
+\par
+<div class="panel-card">\par
+\par
+<h4>\par
+<i class="fas fa-bullhorn"></i>\par
+Notifica\'e7\'f5es\par
+</h4>\par
+\par
+<form id="notificationForm">\par
+\par
+<input type="hidden"\par
+name="csrf"\par
+value="<?= e($csrf) ?>">\par
+\par
+<input type="hidden"\par
+name="action"\par
+value="save_notification">\par
+\par
+<div class="form-group">\par
+\par
+<label>Mensagem</label>\par
+\par
+<textarea\par
+name="message"\par
+class="form-control"\par
+rows="3"\par
+required></textarea>\par
+\par
+</div>\par
+\par
+<div class="form-group">\par
+\par
+<label>Dura\'e7\'e3o em segundos</label>\par
+\par
+<input\par
+type="number"\par
+name="duration"\par
+class="form-control"\par
+value="5"\par
+min="1"\par
+max="300">\par
+\par
+</div>\par
+\par
+<div class="form-group">\par
+\par
+<label>Escopo</label>\par
+\par
+<select\par
+name="scope"\par
+class="form-control">\par
+\par
+<option value="all">\par
+Todos\par
+</option>\par
+\par
+<option value="channels">\par
+S\'f3 canais\par
+</option>\par
+\par
+<option value="movies">\par
+S\'f3 filmes e s\'e9ries\par
+</option>\par
+\par
+</select>\par
+\par
+</div>\par
+\par
+<button class="btn btn-primary">\par
+Salvar notifica\'e7\'e3o\par
+</button>\par
+\par
+</form>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="col-lg-6 mb-4">\par
+\par
+<div class="panel-card">\par
+\par
+<h4>\par
+<i class="fab fa-android"></i>\par
+Conex\'e3o do aplicativo\par
+</h4>\par
+\par
+<form id="appForm">\par
+\par
+<input type="hidden"\par
+name="csrf"\par
+value="<?= e($csrf) ?>">\par
+\par
+<input type="hidden"\par
+name="action"\par
+value="save_app">\par
+\par
+\par
+<div class="form-group">\par
+\par
+<label>URL do painel</label>\par
+\par
+<input\par
+type="url"\par
+name="panel_url"\par
+class="form-control"\par
+placeholder="https://dominio.com/api">\par
+\par
+<small class="text-muted">\par
+Armazenada de forma criptografada.\par
+</small>\par
+\par
+</div>\par
+\par
+\par
+<div class="form-group">\par
+\par
+<label>Package Name</label>\par
+\par
+<input\par
+type="text"\par
+name="package_name"\par
+class="form-control"\par
+placeholder="com.exemplo.app">\par
+\par
+</div>\par
+\par
+\par
+<div class="form-group">\par
+\par
+<label>URL de atualiza\'e7\'e3o APK</label>\par
+\par
+<input\par
+type="url"\par
+name="apk_url"\par
+class="form-control"\par
+placeholder="https://dominio.com/app.apk">\par
+\par
+</div>\par
+\par
+\par
+<button class="btn btn-primary">\par
+Salvar configura\'e7\'e3o\par
+</button>\par
+\par
+</form>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="panel-card mt-2">\par
+\par
+<h4>\par
+<i class="fas fa-user-secret"></i>\par
+Snoop \f1\emdash  Logs de visitantes\par
+</h4>\par
+\par
+<div class="table-responsive">\par
+\par
+<table class="table table-dark">\par
+\par
+<thead>\par
+\par
+<tr>\par
+<th>IP</th>\par
+<th>User Agent</th>\par
+<th>Data / Hora</th>\par
+</tr>\par
+\par
+</thead>\par
+\par
+<tbody>\par
+\par
+<?php\par
+\par
+$logs = $db->query("\par
+    SELECT *\par
+    FROM visitor_logs\par
+    ORDER BY id DESC\par
+    LIMIT 100\par
+");\par
+\par
+while ($log = $logs->fetchArray(SQLITE3_ASSOC)):\par
+\par
+?>\par
+\par
+<tr>\par
+\par
+<td>\par
+<?= e($log['ip']) ?>\par
+</td>\par
+\par
+<td>\par
+<small>\par
+<?= e($log['user_agent']) ?>\par
+</small>\par
+</td>\par
+\par
+<td>\par
+<?= e($log['visited_at']) ?>\par
+</td>\par
+\par
+</tr>\par
+\par
+<?php endwhile; ?>\par
+\par
+</tbody>\par
+\par
+</table>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<!-- MODAL CLIENTE -->\par
+\par
+<div\par
+class="modal fade"\par
+id="clientModal">\par
+\par
+<div class="modal-dialog modal-lg">\par
+\par
+<div class="modal-content dark-modal">\par
+\par
+<div class="modal-header">\par
+\par
+<h5 class="modal-title">\par
+Cadastro de cliente\par
+</h5>\par
+\par
+<button\par
+type="button"\par
+class="close text-white"\par
+data-dismiss="modal">\par
+\par
+&times;\par
+\par
+</button>\par
+\par
+</div>\par
+\par
+<div class="modal-body">\par
+\par
+<form id="clientForm">\par
+\par
+<input type="hidden"\par
+name="csrf"\par
+value="<?= e($csrf) ?>">\par
+\par
+<input type="hidden"\par
+name="action"\par
+value="save_client">\par
+\par
+<input type="hidden"\par
+name="id"\par
+id="client_id"\par
+value="0">\par
+\par
+\par
+<div class="row">\par
+\par
+<div class="col-md-6">\par
+\par
+<div class="form-group">\par
+\par
+<label>Nome</label>\par
+\par
+<input\par
+type="text"\par
+name="name"\par
+id="client_name"\par
+class="form-control"\par
+required>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="col-md-6">\par
+\par
+<div class="form-group">\par
+\par
+<label>MAC Address</label>\par
+\par
+<input\par
+type="text"\par
+name="mac"\par
+id="client_mac"\par
+class="form-control"\par
+placeholder="00:11:22:33:44:55"\par
+required>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="col-md-6">\par
+\par
+<div class="form-group">\par
+\par
+<label>Username</label>\par
+\par
+<input\par
+type="text"\par
+name="username"\par
+id="client_username"\par
+class="form-control">\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="col-md-6">\par
+\par
+<div class="form-group">\par
+\par
+<label>Password</label>\par
+\par
+<input\par
+type="text"\par
+name="password"\par
+id="client_password"\par
+class="form-control">\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="col-12">\par
+\par
+<div class="form-group">\par
+\par
+<label>URL Xtream / M3U</label>\par
+\par
+<div class="input-group">\par
+\par
+<input\par
+type="url"\par
+name="playlist_url"\par
+id="client_playlist"\par
+class="form-control">\par
+\par
+<div class="input-group-append">\par
+\par
+<button\par
+type="button"\par
+id="parseUrl"\par
+class="btn btn-info">\par
+\par
+Extrair dados\par
+\par
+</button>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+<div\par
+id="parseResult"\par
+class="small mt-2">\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<div class="col-md-6">\par
+\par
+<div class="form-group">\par
+\par
+<label>Data de expira\f0\'e7\'e3o</label>\par
+\par
+<input\par
+type="datetime-local"\par
+name="expires_at"\par
+id="client_expires"\par
+class="form-control"\par
+required>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<button\par
+type="submit"\par
+class="btn btn-primary">\par
+\par
+<i class="fas fa-save"></i>\par
+Salvar cliente\par
+\par
+</button>\par
+\par
+</form>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+</div>\par
+\par
+\par
+<script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>\par
+\par
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>\par
+\par
+<script src="assets/app.js"></script>\par
+\par
+</body>\par
+</html>\par
+}
+ 
